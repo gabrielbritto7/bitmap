@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Quicksand:wght@500;600&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root{
+    --ink:#1a1a1a;
+    --paper:#ffffff;
+    --line:#1a1a1a;
+    --muted:#9a9a9a;
+    --burn:#c9dcff;
+    --dodge:#ffe9c9;
+    --r-lg:22px;
+    --r-md:16px;
+    --r-pill:999px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Quicksand', "Helvetica Neue", Helvetica, Arial, sans-serif;
+    min-height:100vh;
+  }
+  .app{position:relative;min-height:100vh;}
+  .layout{display:grid;grid-template-columns:320px 1fr;gap:0;min-height:100vh;align-items:stretch;}
+  @media (max-width:900px){.layout{grid-template-columns:1fr;}}
+
+  .sidebar{
+    padding:32px 26px;border-right:2px solid #eee;background:#fff;
+  }
+
+  /* ---- site logo, full-bleed across the top of the sidebar ---- */
+  .site-logo{
+    display:block;width:calc(100% + 52px);height:auto;
+    margin:-32px -26px 24px -26px;
+  }
+
+  /* ---- generic control box ---- */
+  .field{margin-bottom:18px;}
+  .field-label{font-family:'Fredoka',sans-serif;font-size:13px;font-weight:600;letter-spacing:.2px;margin-bottom:7px;color:#444;}
+
+  .box{
+    border:2px solid var(--ink);border-radius:var(--r-md);background:var(--paper);
+    display:flex;align-items:center;padding:0 16px;height:46px;position:relative;
+    box-shadow:0 2px 6px rgba(0,0,0,0.05);
+  }
+  .box.fill{background:var(--ink);color:#fff;}
+  .box.fill .field-value{color:#fff;}
+
+  /* upload bar */
+  .upload-bar{
+    height:46px;background:#000;color:#fff;border:2px solid #000;border-radius:var(--r-pill);
+    display:flex;align-items:center;justify-content:space-between;padding:0 18px;
+    font-family:'Fredoka',sans-serif;font-weight:600;font-size:14px;letter-spacing:.2px;cursor:pointer;
+  }
+  .upload-bar:hover{background:#333;}
+  .upload-bar .arrow{font-size:13px;}
+
+  /* sliders */
+  .slider-box input[type=range]{
+    -webkit-appearance:none;appearance:none;flex:1;height:2px;background:#000;outline:none;margin-right:12px;
+  }
+  .slider-box input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#000;cursor:pointer;
+    border:2px solid #000;
+  }
+  .slider-box input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#000;cursor:pointer;border:none;}
+  .slider-box .field-value{font-weight:800;font-size:14px;min-width:26px;text-align:right;}
+
+  /* dropdown / select */
+  .select-box{cursor:pointer;}
+  .select-box select{
+    -webkit-appearance:none;appearance:none;border:none;background:transparent;flex:1;
+    font-family:'Fredoka',sans-serif;font-weight:600;font-size:14px;letter-spacing:.2px;
+    outline:none;cursor:pointer;padding-right:18px;
+  }
+  .select-box .caret{position:absolute;right:16px;pointer-events:none;font-size:11px;}
+
+  /* download buttons */
+  .dl-hint{font-family:'Fredoka',sans-serif;font-size:12px;font-weight:600;color:#9a9a9a;margin-bottom:7px;}
+
+  /* ---- stage ---- */
+  .stage{display:flex;flex-direction:column;min-height:100vh;}
+  .canvas-wrap{
+    flex:1;display:flex;align-items:center;justify-content:center;position:relative;background:#fff;
+    padding:30px;
+  }
+  .canvas-stack{position:relative;display:inline-block;max-width:100%;border-radius:var(--r-lg);overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,0.08);}
+  .canvas-stack canvas{display:block;max-width:100%;max-height:82vh;image-rendering:pixelated;}
+  #mainCanvas{touch-action:none;}
+
+  .empty-state{
+    text-align:center;color:#9a9a9a;cursor:pointer;padding:80px 56px;border:2px dashed #ccc;border-radius:var(--r-lg);
+  }
+  .empty-state.drag{border-color:#000;color:#000;}
+  .empty-state b{display:block;font-family:'Fredoka',sans-serif;font-size:17px;color:#000;letter-spacing:.2px;margin-bottom:8px;}
+  .empty-state small{font-family:'Quicksand',sans-serif;font-size:12px;letter-spacing:.2px;}
+
+  .site-footer{
+    position:fixed;bottom:14px;right:20px;z-index:20;
+  }
+  .credit{font-family:'Quicksand',sans-serif;font-size:12px;color:#9a9a9a;outline:none;border:none;}
+  .credit:focus{background:#f3f3f3;border-radius:6px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="layout">
+
+    <aside class="sidebar">
+
+      <!-- Coloque um arquivo "logo.png" na mesma pasta deste HTML para que ele apareça aqui -->
+      <img src="logo.png" alt="" class="site-logo" id="siteLogo" onerror="this.style.display='none'">
+
+      <div class="field">
+        <div class="field-label">PNG, JPG, WEBP:</div>
+        <div class="upload-bar" id="uploadBar"><span>Upload</span><span class="arrow">▲</span></div>
+        <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp">
+      </div>
+
+      <div class="field">
+        <div class="field-label">Size:</div>
+        <div class="box slider-box">
+          <input type="range" id="sizeRange" min="4" max="100" value="55" step="1">
+          <span class="field-value" id="sizeVal">55</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Threshold:</div>
+        <div class="box slider-box">
+          <input type="range" id="threshRange" min="1" max="99" value="46" step="1">
+          <span class="field-value" id="threshVal">46</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Dithering method:</div>
+        <div class="box select-box">
+          <select id="methodSelect">
+            <option value="bitmap">Threshold</option>
+            <option value="ordered">Ordered</option>
+            <option value="floyd">Floyd–Steinberg</option>
+            <option value="atkinson">Atkinson</option>
+          </select>
+          <span class="caret">▼</span>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:8px;">
+        <div class="dl-hint">Export</div>
+        <div class="upload-bar" id="downloadPng" style="margin-bottom:10px;"><span>Download PNG</span><span class="arrow">▼</span></div>
+        <div class="box select-box" id="downloadSvg" style="cursor:pointer;justify-content:center;font-family:'Fredoka',sans-serif;font-weight:600;font-size:14px;">Download SVG</div>
+      </div>
+
+    </aside>
+
+    <section class="stage">
+      <div class="canvas-wrap" id="canvasWrap">
+        <div class="empty-state" id="emptyState"><b>Nenhuma imagem selecionada</b><small>arraste e solte, ou clique para enviar</small></div>
+        <div class="canvas-stack" id="canvasStack" style="display:none;">
+          <canvas id="mainCanvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div class="site-footer"><span class="credit" contenteditable="true">© 2026 kush4rchives</span></div>
+
+<script>
+(function(){
+  const state = {
+    img:null,
+    mode:'bw',            // 'bw' | 'color'
+    method:'threshold',
+    size:55,
+    threshold:46,
+    black:'#000000',
+    white:'#ffffff',
+  };
+
+  const els = {
+    uploadBar: document.getElementById('uploadBar'),
+    fileInput: document.getElementById('fileInput'),
+    canvasWrap: document.getElementById('canvasWrap'),
+    emptyState: document.getElementById('emptyState'),
+    canvasStack: document.getElementById('canvasStack'),
+    mainCanvas: document.getElementById('mainCanvas'),
+    sizeRange: document.getElementById('sizeRange'),
+    sizeVal: document.getElementById('sizeVal'),
+    threshRange: document.getElementById('threshRange'),
+    threshVal: document.getElementById('threshVal'),
+    methodSelect: document.getElementById('methodSelect'),
+    downloadPng: document.getElementById('downloadPng'),
+    downloadSvg: document.getElementById('downloadSvg'),
+  };
+
+  const MAX_DIM = 900;
+
+  // ---------- image loading ----------
+  function handleFile(file){
+    if(!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        state.img = img;
+        els.emptyState.style.display = 'none';
+        els.canvasStack.style.display = 'inline-block';
+        render();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  els.uploadBar.addEventListener('click', () => els.fileInput.click());
+  els.emptyState.addEventListener('click', () => els.fileInput.click());
+  els.fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+  [els.uploadBar, els.canvasWrap].forEach(zone => {
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); els.emptyState.classList.add('drag'); });
+    zone.addEventListener('dragleave', () => { zone.classList.remove('drag'); els.emptyState.classList.remove('drag'); });
+    zone.addEventListener('drop', e => {
+      e.preventDefault();
+      zone.classList.remove('drag'); els.emptyState.classList.remove('drag');
+      handleFile(e.dataTransfer.files[0]);
+    });
+  });
+
+  // ---------- basic controls ----------
+  els.sizeRange.addEventListener('input', () => { state.size = parseInt(els.sizeRange.value,10); els.sizeVal.textContent = state.size; render(); });
+  els.threshRange.addEventListener('input', () => { state.threshold = parseInt(els.threshRange.value,10); els.threshVal.textContent = state.threshold; render(); });
+  els.methodSelect.addEventListener('change', () => { state.method = els.methodSelect.value; render(); });
+
+  // ---------- gray grid ----------
+  function getGrayGrid(img, cols, rows){
+    const off = document.createElement('canvas');
+    off.width = cols; off.height = rows;
+    const ctx = off.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, 0, 0, cols, rows);
+    const data = ctx.getImageData(0,0,cols,rows).data;
+    const gray = new Float32Array(cols*rows);
+    for(let p=0, i=0; p<cols*rows; p++, i+=4){
+      gray[p] = 0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];
+    }
+    return gray;
+  }
+
+  // ---------- dithering algorithms ----------
+  function bayerThreshold(cols, rows, gray, thresh255){
+    const bayer=[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+    const out = new Uint8Array(cols*rows);
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      const idx=y*cols+x, map=(bayer[y%4][x%4]/16)*255-128;
+      out[idx] = (gray[idx]+map*0.5) > thresh255 ? 1 : 0;
+    }
+    return out;
+  }
+  function plainThreshold(cols, rows, gray, thresh255){
+    const out = new Uint8Array(cols*rows);
+    for(let i=0;i<cols*rows;i++) out[i] = gray[i] > thresh255 ? 1 : 0;
+    return out;
+  }
+  function floydSteinberg(cols, rows, gray, thresh255){
+    const buf = Float32Array.from(gray);
+    const out = new Uint8Array(cols*rows);
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      const idx=y*cols+x, old=buf[idx], bit = old>thresh255?1:0;
+      out[idx]=bit;
+      const err = old-(bit?255:0);
+      if(x+1<cols) buf[idx+1]+=err*7/16;
+      if(y+1<rows){ if(x>0) buf[idx+cols-1]+=err*3/16; buf[idx+cols]+=err*5/16; if(x+1<cols) buf[idx+cols+1]+=err*1/16; }
+    }
+    return out;
+  }
+  function atkinson(cols, rows, gray, thresh255){
+    const buf = Float32Array.from(gray);
+    const out = new Uint8Array(cols*rows);
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      const idx=y*cols+x, old=buf[idx], bit = old>thresh255?1:0;
+      out[idx]=bit;
+      const err=(old-(bit?255:0))/8;
+      if(x+1<cols) buf[idx+1]+=err;
+      if(x+2<cols) buf[idx+2]+=err;
+      if(y+1<rows){ if(x>0) buf[idx+cols-1]+=err; buf[idx+cols]+=err; if(x+1<cols) buf[idx+cols+1]+=err; }
+      if(y+2<rows) buf[idx+2*cols]+=err;
+    }
+    return out;
+  }
+  function computeBits(method, cols, rows, gray, thresh255){
+    switch(method){
+      case 'ordered': return bayerThreshold(cols, rows, gray, thresh255);
+      case 'floyd': return floydSteinberg(cols, rows, gray, thresh255);
+      case 'atkinson': return atkinson(cols, rows, gray, thresh255);
+      default: return plainThreshold(cols, rows, gray, thresh255);
+    }
+  }
+
+  function targetCols(img){
+    const scale = Math.min(1, MAX_DIM / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * scale);
+    const h = Math.round(img.naturalHeight * scale);
+    const cols = Math.max(8, Math.min(w, Math.round(w * state.size/100)));
+    const rows = Math.max(8, Math.min(h, Math.round(h * state.size/100)));
+    return {cols, rows, w, h};
+  }
+
+  let lastBits=null, lastCols=0, lastRows=0, lastCell=0;
+
+  function drawBW(canvas, cols, rows, bits, cellSize, black, white){
+    canvas.width = cols*cellSize; canvas.height = rows*cellSize;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = white; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = black;
+    for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      if(bits[y*cols+x]===0) ctx.fillRect(x*cellSize,y*cellSize,cellSize,cellSize);
+    }
+  }
+
+  function render(){
+    if(!state.img) return;
+    const {cols, rows, w} = targetCols(state.img);
+    const gray = getGrayGrid(state.img, cols, rows);
+    const thresh255 = state.threshold/100*255;
+    const cellSize = Math.max(1, Math.round(w/cols));
+    const bits = computeBits(state.method, cols, rows, gray, thresh255);
+    drawBW(els.mainCanvas, cols, rows, bits, cellSize, state.black, state.white);
+    lastBits=bits; lastCols=cols; lastRows=rows; lastCell=cellSize;
+  }
+
+  // ---------- downloads ----------
+  els.downloadPng.addEventListener('click', () => {
+    if(!state.img) return;
+    const link = document.createElement('a');
+    link.download = 'bitmap.png';
+    link.href = els.mainCanvas.toDataURL('image/png');
+    link.click();
+  });
+  els.downloadSvg.addEventListener('click', () => {
+    if(!lastBits) return;
+    const w = lastCols*lastCell, h = lastRows*lastCell;
+    let rects = '';
+    for(let y=0;y<lastRows;y++) for(let x=0;x<lastCols;x++){
+      if(lastBits[y*lastCols+x]===0){
+        rects += '<rect x="'+(x*lastCell)+'" y="'+(y*lastCell)+'" width="'+lastCell+'" height="'+lastCell+'"/>';
+      }
+    }
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'
+      + '<rect width="100%" height="100%" fill="'+state.white+'"/>'
+      + '<g fill="'+state.black+'">'+rects+'</g></svg>';
+    const blob = new Blob([svg], {type:'image/svg+xml'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = 'bitmap.svg'; link.href = url; link.click();
+    URL.revokeObjectURL(url);
+  });
+
+})();
+</script>
+</body>
+</html>
